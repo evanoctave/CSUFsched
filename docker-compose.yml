@@ -40,6 +40,11 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
     ports:
       - '3001:3001'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001/api/health || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 5
     depends_on:
       migrate:
         condition: service_completed_successfully

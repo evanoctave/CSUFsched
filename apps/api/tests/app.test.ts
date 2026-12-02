@@ -138,7 +138,7 @@ describe('error shape', () => {
     );
     const res = await app.inject({ method: 'GET', url: '/api/terms' });
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: 'internal_error', message: 'db exploded' });
+    expect(res.json()).toEqual({ error: 'internal_error', message: 'Something went wrong' });
   });
 });
 
@@ -236,5 +236,31 @@ describe('rate limiting', () => {
       error: 'rate_limited',
       message: 'Too many requests, slow down',
     });
+  });
+});
+
+describe('GET /api/health', () => {
+  it('reports ok and is never cached', async () => {
+    const app = await buildApp(stubQueries(), OPTS);
+    const res = await app.inject({ method: 'GET', url: '/api/health' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true });
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('error handling', () => {
+  it('does not leak internal error messages on 500', async () => {
+    const app = await buildApp(
+      stubQueries({
+        listTerms: async () => {
+          throw new Error('relation "terms" does not exist');
+        },
+      }),
+      OPTS,
+    );
+    const res = await app.inject({ method: 'GET', url: '/api/terms' });
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: 'internal_error', message: 'Something went wrong' });
   });
 });

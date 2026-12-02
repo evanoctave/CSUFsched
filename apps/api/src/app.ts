@@ -9,7 +9,7 @@ export interface AppOptions {
 }
 
 export async function buildApp(queries: ApiQueries, opts: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify();
+  const app = Fastify({ logger: process.env.NODE_ENV === 'test' ? false : { level: 'warn' } });
 
   await app.register(cors, { origin: opts.corsOrigin });
   await app.register(rateLimit, {
@@ -18,7 +18,7 @@ export async function buildApp(queries: ApiQueries, opts: AppOptions): Promise<F
   });
 
   app.addHook('onSend', async (_req, reply) => {
-    if (reply.statusCode === 200) {
+    if (reply.statusCode === 200 && !reply.hasHeader('cache-control')) {
       reply.header('cache-control', 'public, max-age=7200');
     }
   });
@@ -27,13 +27,24 @@ export async function buildApp(queries: ApiQueries, opts: AppOptions): Promise<F
     void reply.status(404).send({ error: 'not_found', message: 'Route not found' });
   });
 
-  app.setErrorHandler((err: FastifyError, _req, reply) => {
+  app.setErrorHandler((err: FastifyError, req, reply) => {
     const status = err.statusCode ?? 500;
-    void reply.status(status).send(
-      status === 429
-        ? { error: 'rate_limited', message: 'Too many requests, slow down' }
-        : { error: 'internal_error', message: err.message },
-    );
+    if (status === 429) {
+      void reply.status(429).send({ error: 'rate_limited', message: 'Too many requests, slow down' });
+      return;
+    }
+    if (status >= 500) {
+      // Never echo internal (DB, driver) messages to clients.
+      req.log.error(err);
+      void reply.status(status).send({ error: 'internal_error', message: 'Something went wrong' });
+      return;
+    }
+    void reply.status(status).send({ error: 'bad_request', message: err.message });
+  });
+
+  app.get('/api/health', async (_req, reply) => {
+    void reply.header('cache-control', 'no-store');
+    return { ok: true };
   });
 
   app.get('/api/terms', async () => queries.listTerms());
