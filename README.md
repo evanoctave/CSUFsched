@@ -32,6 +32,8 @@ to run concurrently. CI always sets the variable.
 
 ## Scraper operations
 
+See `.env.example` for every variable. Health check: `GET /api/health`.
+
 Environment: `DATABASE_URL` (required), `CSUF_BASE_URL` (defaults to the public Class Search
 URL), `RATE_LIMIT_MS` (default 1000), `SANITY_MIN_RATIO` (default 0.9), `TERM_CODES`
 (optional comma-separated filter for the full run), `TERM_CODE` (required for the status
